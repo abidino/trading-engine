@@ -16,7 +16,7 @@
     <version>1.0.0-SNAPSHOT</version>
     <packaging>jar</packaging>
     <name>Trading Engine</name>
-    <description>AI-powered modular monolith trading engine — hexagonal architecture + DDD</description>
+    <description>Autonomous multi-agent paper-trading fund (US equities)</description>
 
     <properties>
         <java.version>21</java.version>
@@ -42,7 +42,11 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-mail</artifactId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -87,24 +91,6 @@
                             <artifactId>lombok</artifactId>
                         </exclude>
                     </excludes>
-                </configuration>
-            </plugin>
-            <!--
-              GraalVM native-image support. Version + AOT wiring (process-aot) are managed by
-              spring-boot-starter-parent's `native` profile. Build a native binary with:
-                mvn -Pnative -DskipTests native:compile
-              or a native container image (no local GraalVM needed) with:
-                mvn -Pnative -DskipTests spring-boot:build-image
-            -->
-            <plugin>
-                <groupId>org.graalvm.buildtools</groupId>
-                <artifactId>native-maven-plugin</artifactId>
-                <configuration>
-                    <!-- Pull community reachability metadata for 3rd-party libs; also avoids
-                         an NPE in the add-reachability-metadata goal when left unconfigured. -->
-                    <metadataRepository>
-                        <enabled>true</enabled>
-                    </metadataRepository>
                 </configuration>
             </plugin>
         </plugins>

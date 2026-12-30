@@ -41,9 +41,9 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'TradingAgents Dashboard',
+      title: 'AI Fund',
       meta: [
-        { name: 'description', content: 'AI-powered multi-agent trading analysis dashboard' },
+        { name: 'description', content: 'Autonomous multi-agent paper-trading fund' },
       ],
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },

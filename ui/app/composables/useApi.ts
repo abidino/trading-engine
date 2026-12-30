@@ -1,79 +1,49 @@
-import type { ApiResponse, PaginatedResponse } from '~/types'
-
+/**
+ * Thin wrapper around $fetch for the backend API. In the browser the calls go same-origin to
+ * /api/v1/** and the Nuxt server proxy (server/routes/api/v1/[...].ts) adds the backend credentials.
+ */
 export function useApi() {
   const config = useRuntimeConfig()
   const baseUrl = config.public.apiBaseUrl || ''
 
-  function getAuthHeaders(): Record<string, string> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    
+  function headers(): Record<string, string> {
+    const h: Record<string, string> = { 'Content-Type': 'application/json' }
     let token: string | null = null
-    
     if (import.meta.client) {
-      // Client-side: try localStorage first, then cookie
-      token = localStorage.getItem('auth_token')
-      if (!token) {
-        const cookie = useCookie('auth_token')
-        token = cookie.value || null
-      }
+      token = localStorage.getItem('auth_token') || useCookie('auth_token').value || null
     } else {
-      // Server-side: use cookie
-      const cookie = useCookie('auth_token')
-      token = cookie.value || null
+      token = useCookie('auth_token').value || null
     }
-    
     if (token) {
-      headers['Authorization'] = `Basic ${token}`
+      h.Authorization = `Basic ${token}`
     }
-    
-    return headers
+    return h
   }
 
-  function buildUrl(path: string, params?: Record<string, string>): string {
-    let url = `${baseUrl}/api/v1${path}`
-    if (params && Object.keys(params).length) {
-      url += `?${new URLSearchParams(params).toString()}`
+  function url(path: string, params?: Record<string, string | number | boolean | undefined>): string {
+    let u = `${baseUrl}/api/v1${path}`
+    if (params) {
+      const q = new URLSearchParams()
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== '') q.set(k, String(v))
+      }
+      const s = q.toString()
+      if (s) u += `?${s}`
     }
-    return url
+    return u
   }
 
-  async function get<T>(path: string, params?: Record<string, string>): Promise<T> {
-    const response = await $fetch<T>(buildUrl(path, params), {
-      method: 'GET',
-      headers: getAuthHeaders(),
-    })
-
-    return response
+  function get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
+    return $fetch<T>(url(path, params), { method: 'GET', headers: headers() })
   }
 
-  async function post<T>(path: string, body?: unknown): Promise<T> {
-    const response = await $fetch<T>(buildUrl(path), {
+  function post<T>(path: string, body?: unknown, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
+    return $fetch<T>(url(path, params), {
       method: 'POST',
-      headers: getAuthHeaders(),
+      headers: headers(),
       body: body ? JSON.stringify(body) : undefined,
     })
-
-    return response
   }
 
-  async function put<T>(path: string, body?: unknown): Promise<T> {
-    const response = await $fetch<T>(buildUrl(path), {
-      method: 'PUT',
-      headers: getAuthHeaders(),
-      body: body ? JSON.stringify(body) : undefined,
-    })
-
-    return response
-  }
-
-  async function del<T>(path: string): Promise<T> {
-    const response = await $fetch<T>(buildUrl(path), {
-      method: 'DELETE',
-      headers: getAuthHeaders(),
-    })
-
-    return response
-  }
-
-  return { get, post, put, del }
+  return { get, post }
 }

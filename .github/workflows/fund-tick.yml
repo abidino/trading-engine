@@ -1,0 +1,47 @@
+# Heartbeat for the autonomous fund.
+#
+# The free Azure App Service tier unloads the app after ~20 idle minutes, so its internal
+# scheduler cannot be trusted to fire. This workflow calls POST /api/v1/fund/tick every 15
+# minutes around US market hours; the call wakes the app and the app itself decides what is due
+# (decision cycle, risk check, daily close, weekly review). Duplicate ticks are harmless: every
+# scheduled slot runs at most once.
+#
+# Repository secrets:
+#   FUND_API_URL       the App Service "Default domain" with https://, no trailing slash
+#   FUND_API_USERNAME  same as APP_AUTH_USERNAME on the backend
+#   FUND_API_PASSWORD  same as APP_AUTH_PASSWORD on the backend
+name: Fund heartbeat
+
+on:
+  schedule:
+    # Mon-Fri, 13:00-22:45 UTC = 08:00/09:00-17:45/18:45 New York (covers EST and EDT).
+    - cron: "*/15 13-22 * * 1-5"
+    # Saturday catch-up for the weekly review if Friday's tick was missed.
+    - cron: "17 15 * * 6"
+  workflow_dispatch:
+
+concurrency:
+  group: fund-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tick the fund
+        env:
+          URL: ${{ secrets.FUND_API_URL }}
+          USERNAME: ${{ secrets.FUND_API_USERNAME }}
+          PASSWORD: ${{ secrets.FUND_API_PASSWORD }}
+        run: |
+          if [ -z "$URL" ]; then echo "FUND_API_URL secret is not set"; exit 1; fi
+          # First call may take a while if the App Service was asleep (cold start).
+          for attempt in 1 2 3; do
+            code=$(curl -s -o response.json -w '%{http_code}' -m 120 -u "$USERNAME:$PASSWORD" \
+              -X POST "$URL/api/v1/fund/tick?source=GITHUB")
+            echo "attempt $attempt -> HTTP $code: $(cat response.json 2>/dev/null)"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          exit 1

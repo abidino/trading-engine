@@ -94,7 +94,9 @@ async function handleSubmit() {
       router.push('/')
     }
   } catch (e: any) {
-    error.value = e.message || 'Login failed. Please check your credentials.'
+    error.value = e?.data?.message || (e?.statusCode === 401
+      ? 'Invalid username or password.'
+      : 'Login failed. Please try again.')
   } finally {
     loading.value = false
   }
@@ -106,7 +108,7 @@ async function handleSubmit() {
     <div class="w-full max-w-md px-6">
       <!-- Logo/Title -->
       <div class="mb-8 text-center">
-        <h1 class="mb-2 text-4xl font-bold text-white">Trading Engine</h1>
+        <h1 class="mb-2 text-4xl font-bold text-white">AI Fund</h1>
         <p class="text-gray-400">Sign in to continue</p>
       </div>
 
@@ -174,7 +176,7 @@ async function handleSubmit() {
 
       <!-- Footer -->
       <div class="mt-6 text-center text-sm text-gray-500">
-        <p>Environment: {{ config.public.apiBaseUrl }}</p>
+        <p>Autonomous paper-trading fund · US equities</p>
       </div>
     </div>
   </div>

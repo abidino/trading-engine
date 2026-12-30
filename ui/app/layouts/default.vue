@@ -3,106 +3,59 @@ const route = useRoute()
 const router = useRouter()
 
 const navigation = [
-  { name: 'Dashboard', path: '/', icon: 'heroicons:chart-bar-square' },
-  { name: 'Portfolio', path: '/portfolio', icon: 'heroicons:briefcase' },
-  { name: 'Watchlist', path: '/watchlist', icon: 'heroicons:eye' },
+  { name: 'Overview', path: '/', icon: 'heroicons:chart-bar-square' },
+  { name: 'Cycles', path: '/cycles', icon: 'heroicons:arrow-path' },
   { name: 'Decisions', path: '/decisions', icon: 'heroicons:scale' },
-  { name: 'Notifications', path: '/notifications', icon: 'heroicons:bell' },
-  { name: 'Intelligence', path: '/intelligence', icon: 'heroicons:signal' },
-  { name: 'Market Data', path: '/market', icon: 'heroicons:chart-bar-square' },
-  { name: 'Analysis', path: '/analysis', icon: 'heroicons:cpu-chip' },
-  { name: 'Discovery', path: '/discovery', icon: 'heroicons:magnifying-glass' },
-  { name: 'Jobs', path: '/jobs', icon: 'heroicons:clock' },
+  { name: 'Trades', path: '/trades', icon: 'heroicons:arrows-right-left' },
+  { name: 'Candidates', path: '/candidates', icon: 'heroicons:magnifying-glass' },
+  { name: 'Journal', path: '/journal', icon: 'heroicons:book-open' },
+  { name: 'Settings', path: '/settings', icon: 'heroicons:cog-6-tooth' },
 ]
 
 const username = ref('')
-
 onMounted(() => {
-  if (import.meta.client) {
-    let user = localStorage.getItem('username')
-    if (!user) {
-      const cookie = useCookie('username')
-      user = cookie.value || 'User'
-    }
-    username.value = user
-  }
+  username.value = localStorage.getItem('username') || useCookie('username').value || 'User'
 })
 
-const isActive = (path: string) => {
-  if (path === '/') return route.path === '/'
-  return route.path.startsWith(path)
-}
+const isActive = (path: string) => (path === '/' ? route.path === '/' : route.path.startsWith(path))
 
-function handleLogout() {
-  if (import.meta.client) {
-    localStorage.removeItem('auth_token')
-    localStorage.removeItem('username')
-  }
-  
-  // Clear cookies
-  const authCookie = useCookie('auth_token')
-  authCookie.value = null
-  
-  const usernameCookie = useCookie('username')
-  usernameCookie.value = null
-  
+function logout() {
+  localStorage.removeItem('auth_token')
+  localStorage.removeItem('username')
+  useCookie('auth_token').value = null
+  useCookie('username').value = null
   router.push('/login')
 }
 </script>
 
 <template>
   <div class="flex h-screen">
-    <!-- Sidebar -->
-    <aside class="flex w-64 flex-col border-r border-gray-800 bg-gray-900">
-      <!-- Logo -->
-      <div class="flex h-16 items-center gap-3 border-b border-gray-800 px-6">
+    <aside class="flex w-56 flex-col border-r border-gray-800 bg-gray-900">
+      <div class="flex h-16 items-center gap-3 border-b border-gray-800 px-5">
         <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
-          <Icon name="heroicons:chart-bar" class="h-5 w-5 text-white" />
+          <Icon name="heroicons:building-library" class="h-5 w-5 text-white" />
         </div>
-        <span class="text-lg font-bold text-white">TradingAgents</span>
+        <div>
+          <div class="text-sm font-bold text-white">AI Fund</div>
+          <div class="text-[11px] text-gray-500">paper · US equities</div>
+        </div>
       </div>
-
-      <!-- Navigation -->
       <nav class="flex-1 space-y-1 px-3 py-4">
-        <NuxtLink
-          v-for="item in navigation"
-          :key="item.path"
-          :to="item.path"
-          :class="isActive(item.path) ? 'nav-link-active' : 'nav-link'"
-        >
+        <NuxtLink v-for="item in navigation" :key="item.path" :to="item.path"
+                  :class="isActive(item.path) ? 'nav-link-active' : 'nav-link'">
           <Icon :name="item.icon" class="h-5 w-5" />
           {{ item.name }}
         </NuxtLink>
       </nav>
-
-      <!-- Connection Status -->
-      <div class="border-t border-gray-800 px-4 py-3">
-        <CommonEventStatus />
-      </div>
-
-      <!-- User Info & Logout -->
-      <div class="border-t border-gray-800 px-4 py-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-700">
-              <Icon name="heroicons:user" class="h-4 w-4 text-gray-300" />
-            </div>
-            <span class="text-sm text-gray-300">{{ username }}</span>
-          </div>
-          <button
-            class="rounded p-1.5 text-gray-400 transition hover:bg-gray-800 hover:text-white"
-            title="Logout"
-            @click="handleLogout"
-          >
-            <Icon name="heroicons:arrow-right-on-rectangle" class="h-5 w-5" />
-          </button>
-        </div>
+      <div class="flex items-center justify-between border-t border-gray-800 px-4 py-3">
+        <span class="text-sm text-gray-300">{{ username }}</span>
+        <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Logout" @click="logout">
+          <Icon name="heroicons:arrow-right-on-rectangle" class="h-5 w-5" />
+        </button>
       </div>
     </aside>
-
-    <!-- Main Content -->
     <main class="flex-1 overflow-y-auto">
-      <div class="p-6">
+      <div class="mx-auto max-w-7xl p-6">
         <slot />
       </div>
     </main>
