@@ -113,6 +113,7 @@ public class DecisionCycleRunner {
     private final LessonRepository lessonRepository;
     private final FundMemoRepository memoRepository;
     private final NavSnapshotRepository navRepository;
+    private final PlannedSales plannedSales;
     private final ObjectMapper objectMapper;
     private final ZoneId zone;
 
@@ -125,7 +126,7 @@ public class DecisionCycleRunner {
                                CandidateRepository candidateRepository, AnalystReportRepository reportRepository,
                                TradeDecisionRepository decisionRepository, TradeRepository tradeRepository,
                                LessonRepository lessonRepository, FundMemoRepository memoRepository,
-                               NavSnapshotRepository navRepository, ObjectMapper objectMapper) {
+                               NavSnapshotRepository navRepository, PlannedSales plannedSales, ObjectMapper objectMapper) {
         this.props = props;
         this.market = market;
         this.rawMarket = rawMarket;
@@ -148,6 +149,7 @@ public class DecisionCycleRunner {
         this.lessonRepository = lessonRepository;
         this.memoRepository = memoRepository;
         this.navRepository = navRepository;
+        this.plannedSales = plannedSales;
         this.objectMapper = objectMapper;
         this.zone = ZoneId.of(props.getTimezone());
     }
@@ -162,6 +164,9 @@ public class DecisionCycleRunner {
         MarketClock clock = market.clock();
         boolean canExecute = clock.open() || !props.getExecution().isRequireMarketOpen();
         String benchmark = props.getBenchmark();
+
+        // 0) Sales the pre-open check planned fill before anything else is decided.
+        plannedSales.execute(cycleId);
 
         // 1) Mark to market + regime
         Set<String> held = ledger.positions().stream().map(p -> p.getSymbol()).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -206,15 +211,24 @@ public class DecisionCycleRunner {
         runAnalysts(ctx, universe, fund, quotes, technicals, regime, today, taViews, faViews, fundamentals, buzz);
 
         // 5) Portfolio manager
+        var nextSession = market.nextTradingDay(today);
+        Set<String> earningsAhead = new LinkedHashSet<>();
         List<PortfolioManagerAgent.Brief> briefs = new ArrayList<>();
         for (String s : universe) {
             Candidate c = candidates.get(s);
             Fundamentals f = fundamentals.get(s);
+            boolean earningsDecision = held.contains(s) && f != null && EarningsWatch.decisionRequired(
+                    f.nextEarningsDate(), f.nextEarningsHour(), today, nextSession == null ? null : nextSession.date());
+            if (earningsDecision) {
+                earningsAhead.add(s);
+            }
             briefs.add(new PortfolioManagerAgent.Brief(s, held.contains(s), quotes.get(s), technicals.get(s),
                     taViews.get(s), faViews.get(s), c == null ? null : c.getScoutThesis(),
-                    f == null ? null : f.nextEarningsDate()));
+                    f == null ? null : f.nextEarningsDate(), f == null ? null : f.nextEarningsHour(), earningsDecision));
         }
-        List<TradeDecision> resting = decisionRepository.findByStatusOrderByCreatedAtAsc(DecisionStatus.PENDING);
+        // Planned sales still waiting for a session price stay; only resting buy limits are re-decided.
+        List<TradeDecision> resting = decisionRepository.findByStatusOrderByCreatedAtAsc(DecisionStatus.PENDING).stream()
+                .filter(d -> d.getAction().isBuy()).toList();
         PortfolioManagerAgent.Plan plan = portfolioManager.decide(ctx, options.label(), fund, briefs, regime,
                 lessons, limitsText(), pendingText(resting));
         for (TradeDecision old : resting) {
@@ -222,6 +236,8 @@ public class DecisionCycleRunner {
             old.setStatusReason("Replaced by the decision cycle at " + options.label());
         }
         decisionRepository.saveAll(resting);
+
+        recordEarningsDecisions(cycleId, earningsAhead, plan, fundamentals);
 
         Double benchPrice = quotes.get(benchmark) == null ? null : quotes.get(benchmark).price();
         Map<String, TradeDecision> decisions = new LinkedHashMap<>();
@@ -650,6 +666,12 @@ public class DecisionCycleRunner {
                 d.setStatusReason("No live price at execution");
                 continue;
             }
+            if (props.getExecution().isRequireMarketOpen() && !market.regularSessionQuote(q)) {
+                d.setStatus(DecisionStatus.SKIPPED);
+                d.setStatusReason("No regular-session trade yet (last print " + q.asOf() + ")");
+                journal.warn(ctx.cycleId(), "STALE_QUOTE", d.getSymbol(), d.getStatusReason());
+                continue;
+            }
             try {
                 if (d.getAction().isBuy() && d.getLimitPrice() != null && q.price() > d.getLimitPrice().doubleValue()) {
                     d.setStatus(DecisionStatus.PENDING);
@@ -686,6 +708,29 @@ public class DecisionCycleRunner {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * Holdings that report before the next regular session must get an explicit decision; it is
+     * journaled with the portfolio manager's reasoning, and a missing one is flagged.
+     */
+    private void recordEarningsDecisions(UUID cycleId, Set<String> earningsAhead, PortfolioManagerAgent.Plan plan,
+                                         Map<String, Fundamentals> fundamentals) {
+        for (String s : earningsAhead) {
+            Fundamentals f = fundamentals.get(s);
+            String when = EarningsWatch.describe(f.nextEarningsDate(), f.nextEarningsHour());
+            Optional<PortfolioManagerAgent.Order> order = plan.orders().stream().filter(o -> o.symbol().equals(s)).findFirst();
+            if (order.isEmpty()) {
+                journal.warn(cycleId, "EARNINGS_UNADDRESSED", s, "Reports " + when
+                        + " but the portfolio manager returned no order: holding through the report by default.");
+            } else {
+                PortfolioManagerAgent.Order o = order.get();
+                journal.info(cycleId, "EARNINGS_DECISION", s, String.format(Locale.ROOT, "Reports %s: %s%s — %s", when,
+                        o.action(), o.action() == TradeAction.TRIM && o.sellFraction() != null
+                                ? String.format(Locale.ROOT, " %.0f%%", o.sellFraction() * 100) : "",
+                        o.thesis() == null ? "(no reason given)" : o.thesis()));
+            }
+        }
+    }
 
     private TradeDecision newDecision(UUID cycleId, PortfolioManagerAgent.Order o, Quote q, Double benchPrice) {
         TradeDecision d = new TradeDecision();

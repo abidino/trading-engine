@@ -18,12 +18,12 @@ import java.util.Map;
  *     deepseek:
  *       base-url: https://api.deepseek.com
  *       api-key: ...
- *       reasoning-model: deepseek-v4-flash
- *       fast-model: deepseek-v4-flash
+ *       reasoning-model: deepseek-flash
+ *       fast-model: deepseek-flash
  *       thinking-for-reasoning: true   # DeepSeek "thinking" param on REASONING calls
  *       json-mode: true                # send response_format=json_object
  *   pricing:                           # USD per 1M tokens, used only for the cost column
- *     deepseek-v4-flash: { input: 0.0, output: 0.0 }
+ *     deepseek-flash: { input: 0.15, output: 0.6 }
  * </pre>
  */
 @Data
@@ -66,6 +66,13 @@ public class LlmProperties {
     /** Cost in USD for the given usage, 0 when the model has no configured price. */
     public double cost(String model, int promptTokens, int completionTokens) {
         Price price = model == null ? null : pricing.get(model);
+        if (price == null && model != null) {
+            // Providers may answer with a dated variant (e.g. deepseek-flash-1214): use the longest matching key.
+            price = pricing.entrySet().stream()
+                    .filter(e -> model.startsWith(e.getKey()))
+                    .max(java.util.Comparator.comparingInt(e -> e.getKey().length()))
+                    .map(java.util.Map.Entry::getValue).orElse(null);
+        }
         if (price == null) {
             return 0.0;
         }

@@ -41,6 +41,10 @@ public class TradeDecision {
 
     private BigDecimal conviction;
 
+    /** Share of the position to sell (0..1] for a planned sale; null for buys. */
+    @Column(name = "sell_fraction")
+    private BigDecimal sellFraction;
+
     @Column(name = "proposed_notional")
     private BigDecimal proposedNotional;
 

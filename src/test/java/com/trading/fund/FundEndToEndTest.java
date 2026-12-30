@@ -13,6 +13,7 @@ import com.trading.fund.repo.AgentCallRepository;
 import com.trading.fund.repo.AnalystReportRepository;
 import com.trading.fund.repo.CandidateRepository;
 import com.trading.fund.repo.FundCycleRepository;
+import com.trading.fund.repo.FundEventRepository;
 import com.trading.fund.repo.FundMemoRepository;
 import com.trading.fund.repo.LessonRepository;
 import com.trading.fund.repo.NavSnapshotRepository;
@@ -26,6 +27,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,6 +55,7 @@ class FundEndToEndTest {
     @Autowired NavSnapshotRepository navs;
     @Autowired FundMemoRepository memos;
     @Autowired LessonRepository lessons;
+    @Autowired FundEventRepository events;
 
     @BeforeEach
     void reset() {
@@ -208,5 +212,56 @@ class FundEndToEndTest {
             }
         }
         assertThat(orchestrator.isBusy()).isFalse();
+    }
+
+    @Test
+    void should_plan_a_sale_before_the_open_and_fill_it_at_the_first_session_price() {
+        twoPositions();
+        market.setMarketOpen(false);
+        FundOrchestrator.TickResult pre = orchestrator.runNow(CycleType.PRE_OPEN, false, true);
+        FundCycle cycle = cycles.findById(pre.cycleId()).orElseThrow();
+        assertThat(cycle.getStatus()).as(cycle.getError()).isEqualTo(CycleStatus.COMPLETED);
+        assertThat(calls.findByCycleIdOrderByCreatedAtAsc(cycle.getId())).extracting(c -> c.getAgent()).containsExactly("PRE_OPEN");
+        assertThat(trades.findByCycleIdOrderByExecutedAtAsc(cycle.getId())).as("the pre-open check never trades").isEmpty();
+        assertThat(ledger.positions()).hasSize(2);
+        var planned = decisions.findByStatusOrderByCreatedAtAsc(DecisionStatus.PENDING);
+        assertThat(planned).singleElement().satisfies(d -> {
+            assertThat(d.getAction().isSell()).isTrue();
+            assertThat(d.getSellFraction()).isEqualByComparingTo("1");
+            assertThat(d.getPriceAtDecision()).isNotNull();
+            assertThat(d.getExpiresAt()).isNotNull();
+            assertThat(d.getPmThesis()).startsWith("Pre-open check:");
+        });
+        assertThat(events.findByCycleIdOrderByCreatedAtAsc(cycle.getId())).extracting(e -> e.getEventType())
+                .contains("PRE_OPEN_SUMMARY", "PRE_OPEN_SALE_PLANNED", "PRE_OPEN_HOLD");
+
+        market.setMarketOpen(true);
+        FundOrchestrator.TickResult risk = orchestrator.runNow(CycleType.RISK_CHECK, false, true);
+        assertThat(trades.findByCycleIdOrderByExecutedAtAsc(risk.cycleId())).singleElement()
+                .satisfies(t -> {
+                    assertThat(t.getReason()).isEqualTo(TradeReason.PRE_OPEN_PLAN);
+                    assertThat(t.getSymbol()).isEqualTo(planned.get(0).getSymbol());
+                });
+        assertThat(decisions.findById(planned.get(0).getId()).orElseThrow().getStatus()).isEqualTo(DecisionStatus.EXECUTED);
+        assertThat(ledger.positions()).hasSize(1);
+    }
+
+    @Test
+    void should_make_and_journal_an_explicit_decision_for_a_holding_that_reports_before_the_next_session() {
+        orchestrator.runNow(CycleType.DECISION, true, true);
+        String held = ledger.positions().get(0).getSymbol();
+        market.overrideEarnings(held, LocalDate.now(ZoneId.of("America/New_York")));
+
+        FundOrchestrator.TickResult r = orchestrator.runNow(CycleType.DECISION, false, true);
+        assertThat(cycles.findById(r.cycleId()).orElseThrow().getStatus()).isEqualTo(CycleStatus.COMPLETED);
+        assertThat(calls.findByCycleIdOrderByCreatedAtAsc(r.cycleId()))
+                .filteredOn(c -> c.getAgent().equals("PORTFOLIO_MANAGER")).singleElement()
+                .satisfies(c -> assertThat(c.getUserPrompt()).contains("EARNINGS DECISION REQUIRED"));
+        assertThat(events.findByCycleIdOrderByCreatedAtAsc(r.cycleId()))
+                .filteredOn(e -> e.getEventType().equals("EARNINGS_DECISION")).singleElement()
+                .satisfies(e -> {
+                    assertThat(e.getSymbol()).isEqualTo(held);
+                    assertThat(e.getMessage()).contains("after the close").contains("HOLD");
+                });
     }
 }

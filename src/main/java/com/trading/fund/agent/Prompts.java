@@ -23,8 +23,10 @@ public final class Prompts {
             Mandate: long-only common stocks and ETFs, no options, no shorting, no leverage, fractional shares allowed.
             Objective: beat a buy-and-hold of SPY over months, with smaller drawdowns. Style: swing trading — holding
             periods of days to a few weeks, sometimes longer for strong trends. Full decision cycles run three times
-            per trading day (about 09:45, 12:30 and 15:15 New York time); stop-losses and take-profits are enforced
-            automatically by code between cycles. Hard risk limits are also enforced by code after you answer.
+            per trading day (about 09:45, 12:30 and 15:15 New York time), plus a pre-open check of the holdings at
+            08:45; stop-losses and take-profits are enforced automatically by code between cycles. The fund trades only
+            in the regular session (09:30-16:00): every fill uses a regular-session price, so an overnight gap fills at
+            the price the market opens at, past any stop. Hard risk limits are also enforced by code after you answer.
             Every answer you give is stored and reviewed weekly against what the market actually did, so be specific,
             state your uncertainty honestly, and prefer doing nothing over a low-quality trade.
             Always answer with ONE JSON object exactly matching the schema you are given. No markdown, no prose outside JSON.
@@ -130,7 +132,8 @@ public final class Prompts {
                 n1(f.grossMargin()), n1(f.netMargin()), n1(f.roe()), n2(f.debtToEquity()),
                 orDash(f.analystStrongBuy()), orDash(f.analystBuy()), orDash(f.analystHold()),
                 orDash(f.analystSell()), orDash(f.analystStrongSell()),
-                f.nextEarningsDate() == null ? "unknown / none in the next 90 days" : f.nextEarningsDate());
+                f.nextEarningsDate() == null ? "unknown / none in the next 90 days"
+                        : com.trading.fund.engine.EarningsWatch.describe(f.nextEarningsDate(), f.nextEarningsHour()));
     }
 
     public static String news(List<NewsItem> items) {

@@ -44,7 +44,10 @@ public class SyntheticMarket implements MarketDataProvider, FundamentalsProvider
             "COST", "LLY", "JPM", "XOM", "CAT", "UBER", "PLTR", "SHOP", "PANW", "ANET");
 
     private final Map<String, Double> priceOverrides = new ConcurrentHashMap<>();
+    private final Map<String, LocalDate> earningsOverrides = new ConcurrentHashMap<>();
     private volatile boolean marketOpen = true;
+    /** When set, every quote reports this trade time instead of "now" (e.g. a stale pre-market print). */
+    private volatile Instant quoteTimeOverride;
 
     public void setMarketOpen(boolean open) {
         this.marketOpen = open;
@@ -54,8 +57,19 @@ public class SyntheticMarket implements MarketDataProvider, FundamentalsProvider
         priceOverrides.put(symbol, price);
     }
 
+    /** Pins the next earnings date of a symbol (reported after the close). */
+    public void overrideEarnings(String symbol, LocalDate date) {
+        earningsOverrides.put(symbol, date);
+    }
+
+    public void overrideQuoteTime(Instant asOf) {
+        this.quoteTimeOverride = asOf;
+    }
+
     public void clearOverrides() {
         priceOverrides.clear();
+        earningsOverrides.clear();
+        quoteTimeOverride = null;
     }
 
     // ---------------------------------------------------------------- MarketDataProvider
@@ -95,7 +109,8 @@ public class SyntheticMarket implements MarketDataProvider, FundamentalsProvider
             Bar prev = bars.get(bars.size() - 2);
             double price = priceOverrides.getOrDefault(s, last.close());
             out.put(s, new Quote(s, price, prev.close(), (price - prev.close()) / prev.close() * 100,
-                    Math.max(price, last.high()), Math.min(price, last.low()), last.volume(), Instant.now()));
+                    Math.max(price, last.high()), Math.min(price, last.low()), last.volume(),
+                    quoteTimeOverride == null ? Instant.now() : quoteTimeOverride));
         }
         return out;
     }
@@ -137,7 +152,8 @@ public class SyntheticMarket implements MarketDataProvider, FundamentalsProvider
                 20_000 + r.nextDouble() * 500_000, 15 + r.nextDouble() * 30, 2 + r.nextDouble() * 8,
                 r.nextDouble() * 40 - 5, r.nextDouble() * 30, 40 + r.nextDouble() * 30, 5 + r.nextDouble() * 20,
                 10 + r.nextDouble() * 25, r.nextDouble() * 1.5, 0.8 + r.nextDouble(), null, null,
-                10, 15, 8, 1, 0, LocalDate.now(NEW_YORK).plusDays(20 + r.nextInt(40)));
+                10, 15, 8, 1, 0, earningsOverrides.getOrDefault(symbol, LocalDate.now(NEW_YORK).plusDays(20 + r.nextInt(40))),
+                earningsOverrides.containsKey(symbol) ? "amc" : null);
     }
 
     // ---------------------------------------------------------------- MacroProvider

@@ -85,4 +85,20 @@ class SchedulePlannerTest {
         // 15:20, market closed (early close) -> no decision; daily close waits for 16:10
         assertThat(plan(WED, "15:20", halfDay, false, Set.of(), null, false)).isEmpty();
     }
+
+    @Test
+    void should_run_pre_open_check_once_between_pre_open_time_and_the_open() {
+        Optional<SchedulePlanner.Plan> p = plan(WED, "08:50", DAY, false, Set.of(), null, false);
+        assertThat(p.get().type()).isEqualTo(CycleType.PRE_OPEN);
+        assertThat(p.get().slotKey()).isEqualTo("2027-01-06/PRE_OPEN");
+        assertThat(plan(WED, "09:15", DAY, false, Set.of("2027-01-06/PRE_OPEN"), null, false)).isEmpty();
+    }
+
+    @Test
+    void should_not_run_pre_open_check_too_early_after_the_open_or_on_a_holiday() {
+        assertThat(plan(WED, "08:30", DAY, false, Set.of(), null, false)).isEmpty();
+        Instant justChecked = ZonedDateTime.of(WED, LocalTime.of(9, 31), NY).toInstant();
+        assertThat(plan(WED, "09:35", DAY, true, Set.of("2027-01-06/DECISION/09:45"), justChecked, false)).isEmpty();
+        assertThat(plan(WED, "08:50", null, false, Set.of(), null, false)).isEmpty();
+    }
 }

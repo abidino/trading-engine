@@ -55,10 +55,12 @@ const sections = computed(() => {
     <div class="card">
       <div class="card-header"><h2 class="card-title">Run a cycle now</h2></div>
       <p class="mb-3 text-sm text-gray-400">
-        Normally the scheduler does this on its own (decisions at 09:45, 12:30 and 15:15 ET, risk checks every 10 minutes,
-        daily close after 16:10, weekly review on Friday). Manual runs ignore the schedule.
+        Normally the scheduler does this on its own (pre-open check of the holdings at 08:45 ET, decisions at 09:45,
+        12:30 and 15:15 ET, risk checks every 10 minutes, daily close after 16:10, weekly review on Friday). Manual runs
+        ignore the schedule.
       </p>
       <div class="flex flex-wrap gap-2">
+        <button class="btn-secondary" @click="run('PRE_OPEN')">Pre-open check</button>
         <button class="btn-primary" @click="run('DECISION', true)">Decision cycle (with fresh scouting)</button>
         <button class="btn-secondary" @click="run('DECISION')">Decision cycle</button>
         <button class="btn-secondary" @click="run('RISK_CHECK')">Risk check</button>

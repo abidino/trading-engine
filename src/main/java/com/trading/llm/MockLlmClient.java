@@ -20,6 +20,7 @@ public class MockLlmClient implements LlmClient {
     private static final Pattern BRIEF = Pattern.compile("(?m)^### ([A-Z][A-Z0-9.\\-]*) \\((HELD|CANDIDATE)\\) last=([0-9.]+|-)");
     private static final Pattern ORDER = Pattern.compile("(?m)^ORDER ([A-Z][A-Z0-9.\\-]*) action=([A-Z]+)");
     private static final Pattern LAST = Pattern.compile("Last ([0-9.]+)");
+    private static final Pattern HOLDING = Pattern.compile("(?m)^### HOLDING ([A-Z][A-Z0-9.\\-]*) ");
     private static final Pattern MAX_PICKS = Pattern.compile("Pick at most (\\d+)");
 
     @Override
@@ -50,6 +51,7 @@ public class MockLlmClient implements LlmClient {
                      "guidance":"Normal risk; prefer leaders on pullbacks (mock)."}""";
             case "RISK_MANAGER" -> verdicts(user, "APPROVE", "\"approvedNotionalUsd\":null,", "assessment");
             case "CIO" -> cio(request.systemPrompt(), user);
+            case "PRE_OPEN" -> preOpen(user);
             default -> "{}";
         };
         return new LlmResponse(content, "mock", modelFor(request.tier()),
@@ -111,6 +113,19 @@ public class MockLlmClient implements LlmClient {
             }
         }
         return "{\"marketView\":\"Constructive (mock).\",\"orders\":[" + String.join(",", orders) + "]}";
+    }
+
+    /** First holding: bad overnight news, sell at the open; the rest hold. */
+    private String preOpen(String user) {
+        List<String> plans = new ArrayList<>();
+        Matcher m = HOLDING.matcher(user);
+        while (m.find()) {
+            plans.add(plans.isEmpty()
+                    ? String.format(Locale.ROOT, "{\"symbol\":\"%s\",\"action\":\"SELL\",\"sellFraction\":null,\"newStop\":null,"
+                            + "\"reason\":\"Guidance cut overnight breaks the thesis (mock).\"}", m.group(1))
+                    : String.format(Locale.ROOT, "{\"symbol\":\"%s\",\"action\":\"HOLD\",\"reason\":\"No material news (mock).\"}", m.group(1)));
+        }
+        return "{\"summary\":\"Quiet night except one guidance cut (mock).\",\"plans\":[" + String.join(",", plans) + "]}";
     }
 
     private String cio(String system, String user) {

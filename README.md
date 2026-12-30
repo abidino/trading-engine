@@ -28,16 +28,29 @@ LLM: DeepSeek in prod; locally a Copilot proxy serving Claude models
 
 | When | What runs | LLM? |
 |---|---|---|
+| 08:45 until the open | **Pre-open check** — overnight news, earnings and pre-market prints of every holding → plan: sell / trim at the open, tighten the stop, or hold (no trading) | yes (1 call, only with holdings) |
 | 09:45 | **Morning decision cycle** — scouting + full analysis + trading | yes |
 | 12:30 | **Midday decision cycle** — re-analyse holdings and today's candidates | yes |
 | 15:15 | **Pre-close decision cycle** | yes |
-| every 10 min while open | **Risk check** — stop-loss, take-profit, trailing stop, limit-order fills | no |
+| every 10 min while open | **Risk check** — planned sales at the open, stop-loss, take-profit, trailing stop, limit-order fills | no |
 | after 16:10 | **Daily close** — NAV vs benchmark, decision scoring, CIO daily memo | yes (1 call) |
 | Friday after close (or weekend) | **Weekly review** — CIO post-mortem, writes lessons | yes (1 call) |
 | big intraday move (≥6%) in a holding | **Event cycle** on the holdings (max 2/day) | yes |
 
 A missed slot (the app was asleep) still runs within 90 minutes; older missed slots are skipped.
 Each scheduled slot runs **at most once** (unique slot key in the database).
+
+**Regular session only.** The fund never trades pre-market, after hours or overnight: those prices are
+thin single-venue (IEX) prints that would make simulated fills look better than real ones. Every fill
+needs a trade printed after today's 09:30 open, so a gap through a stop or past a target is booked at
+the price the market really opened at (the journal notes the gap). A sale the pre-open check planned
+fills at the first regular-session price, in whichever risk check or decision cycle runs first.
+
+**Earnings.** No new buys within 3 days of a report. A *held* position that reports before the next
+regular session (after today's close, or before/during tomorrow's session) is flagged to the portfolio
+manager as `EARNINGS DECISION REQUIRED`: it must decide hold-through, trim or sell explicitly, and the
+decision is journaled as `EARNINGS_DECISION` (`EARNINGS_UNADDRESSED` when it gave none). Report timing
+(before the open / after the close) comes from Finnhub.
 
 ### One decision cycle
 
@@ -96,7 +109,7 @@ equity curve; it writes short, evidence-based **lessons** and retires outdated o
 | `fund_position`, `fund_account` | holdings with stops/targets; cash, peak equity, benchmark anchor |
 | `nav_snapshot` | end-of-day equity next to benchmark-equivalent equity |
 | `fund_memo`, `lesson` | CIO memos (cycle / daily / weekly) and lessons |
-| `fund_event` | non-LLM journal: rule blocks, stop exits, limit fills, data problems, failures |
+| `fund_event` | non-LLM journal: rule blocks, stop exits, limit fills, pre-open plans, planned-sale fills, earnings decisions, stale quotes, data problems, failures |
 
 The schema is managed by Flyway (`src/main/resources/db/migration`). `V1` **drops the old
 decision-support tables** and creates the fund schema.
@@ -150,7 +163,7 @@ Backend environment variables:
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | Neon; `?sslmode=require` is appended by default (`DB_URL_PARAMS`) |
 | `APP_AUTH_USERNAME`, `APP_AUTH_PASSWORD` | HTTP Basic for the API |
 | `APP_CORS_ALLOWED_ORIGINS` | the Vercel URL (not needed when the UI uses its server proxy) |
-| `LLM_PROVIDER=deepseek`, `DEEPSEEK_API_KEY` | optionally `DEEPSEEK_PRICE_INPUT` / `DEEPSEEK_PRICE_OUTPUT` (USD per 1M tokens) for the cost column |
+| `LLM_PROVIDER=deepseek`, `DEEPSEEK_API_KEY` | model `deepseek-flash` (latest V4.1 Flash). The cost column defaults to DeepSeek's off-peak price (0.15 / 0.6 USD per 1M input / output tokens); override with `DEEPSEEK_PRICE_INPUT` / `DEEPSEEK_PRICE_OUTPUT` |
 | `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | Alpaca **paper** account keys (Trading API, free Basic plan) |
 | `FINNHUB_API_KEY` | Finnhub free tier |
 | `FRED_API_KEY` | optional free key (fred.stlouisfed.org); without it the public CSV download is used |
@@ -212,4 +225,4 @@ ui/                 Nuxt dashboard: overview, cycles (agent-by-agent trace), dec
 - No free economic calendar was found (Finnhub's is paid); the macro analyst infers events from headlines.
 - Reddit and StockTwits block anonymous API access; ApeWisdom (aggregated Reddit mentions) is used instead.
 - The US pattern-day-trader rule was removed on 2026-06-04, so the fund has no day-trading limit.
-- The LLM cost column stays at 0 until per-token prices are configured.
+- The LLM cost column uses list prices and counts every input token as a cache miss, so it slightly overstates the real bill.

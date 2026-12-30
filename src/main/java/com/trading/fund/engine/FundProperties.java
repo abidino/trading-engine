@@ -34,6 +34,8 @@ public class FundProperties {
         /** A missed slot may still start this long after its time (e.g. the app was asleep). */
         private int slotWindowMinutes = 90;
         private int riskCheckIntervalMinutes = 10;
+        /** New York time of the pre-open check of the holdings; it may run until the open. */
+        private LocalTime preOpenAt = LocalTime.of(8, 45);
         /** Daily close runs after this New York time on trading days. */
         private LocalTime dailyCloseAfter = LocalTime.of(16, 10);
         private boolean weeklyReviewEnabled = true;
@@ -97,5 +99,7 @@ public class FundProperties {
         private int evaluationHorizonDays = 7;
         /** How many active lessons are kept and shown to the agents. */
         private int maxActiveLessons = 8;
+        /** News items per holding shown to the pre-open check. */
+        private int preOpenNewsItems = 6;
     }
 }

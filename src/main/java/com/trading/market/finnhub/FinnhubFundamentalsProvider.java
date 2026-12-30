@@ -73,10 +73,13 @@ public class FinnhubFundamentalsProvider implements FundamentalsProvider {
 
             JsonNode latestRec = recs.isArray() && !recs.isEmpty() ? recs.get(0) : null;
             LocalDate nextEarnings = null;
+            String nextEarningsHour = null;
             for (JsonNode e : earnings.path("earningsCalendar")) {
                 LocalDate d = LocalDate.parse(e.path("date").asString());
                 if (!d.isBefore(today) && (nextEarnings == null || d.isBefore(nextEarnings))) {
                     nextEarnings = d;
+                    String hour = e.path("hour").asString("").trim().toLowerCase(java.util.Locale.ROOT);
+                    nextEarningsHour = hour.isEmpty() ? null : hour;
                 }
             }
             return new Fundamentals(
@@ -100,7 +103,8 @@ public class FinnhubFundamentalsProvider implements FundamentalsProvider {
                     latestRec == null ? null : latestRec.path("hold").asInt(),
                     latestRec == null ? null : latestRec.path("sell").asInt(),
                     latestRec == null ? null : latestRec.path("strongSell").asInt(),
-                    nextEarnings);
+                    nextEarnings,
+                    nextEarningsHour);
         } catch (Exception e) {
             log.warn("Finnhub fundamentals failed for {}: {}", symbol, e.getMessage());
             return Fundamentals.empty(symbol);

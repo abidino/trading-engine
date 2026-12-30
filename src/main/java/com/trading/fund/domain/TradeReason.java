@@ -9,6 +9,8 @@ public enum TradeReason {
     TAKE_PROFIT,
     /** Trailing stop (raised stop after a gain) hit. */
     TRAILING_STOP,
+    /** Sale planned by the pre-open check, filled at the first regular-session price. */
+    PRE_OPEN_PLAN,
     /** Fund-level drawdown circuit breaker. */
     RISK_LIQUIDATION
 }

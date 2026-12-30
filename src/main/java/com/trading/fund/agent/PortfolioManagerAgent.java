@@ -33,7 +33,8 @@ public class PortfolioManagerAgent {
     }
 
     public record Brief(String symbol, boolean held, Quote quote, Technicals technicals,
-                        AnalystView technical, AnalystView fundamental, String scoutThesis, LocalDate nextEarnings) {
+                        AnalystView technical, AnalystView fundamental, String scoutThesis, LocalDate nextEarnings,
+                        String nextEarningsHour, boolean earningsDecisionRequired) {
     }
 
     public record Order(String symbol, TradeAction action, Double notionalUsd, Double sellFraction,
@@ -60,6 +61,10 @@ public class PortfolioManagerAgent {
                 A limit order rests until the price trades at or below the limit (checked every few minutes); it is
                 cancelled at the next decision cycle unless you return it again, so re-issue the ones you still want.
                 Without a limitPrice a buy fills immediately at the market price.
+                EARNINGS: a HELD position marked EARNINGS DECISION REQUIRED reports before the fund can trade again in a
+                regular session, and the price can gap far past its stop. Decide explicitly: HOLD through the report (only
+                when the thesis is strong and the fund can stand a 10-20% gap in that name), TRIM (sellFraction) or SELL.
+                Start that thesis with "EARNINGS:" and give the reason.
 
                 JSON schema:
                 {"marketView":"2-3 sentences on regime and how you position for it",
@@ -126,7 +131,9 @@ public class PortfolioManagerAgent {
                     Prompts.n2(t.ema20()), Prompts.n2(t.ema50()), Prompts.n2(t.nearestSupport()),
                     Prompts.n2(t.nearestResistance()), Prompts.n1(t.return20d())));
         }
-        sb.append("Next earnings: ").append(b.nextEarnings() == null ? "unknown" : b.nextEarnings()).append('\n');
+        sb.append("Next earnings: ").append(com.trading.fund.engine.EarningsWatch.describe(b.nextEarnings(), b.nextEarningsHour()))
+                .append(b.earningsDecisionRequired() ? " — EARNINGS DECISION REQUIRED (reports before the next regular session)" : "")
+                .append('\n');
         if (b.scoutThesis() != null) {
             sb.append("Scout thesis: ").append(Prompts.truncate(b.scoutThesis(), 400)).append('\n');
         }

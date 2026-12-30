@@ -27,10 +27,12 @@ public record Fundamentals(
         Integer analystHold,
         Integer analystSell,
         Integer analystStrongSell,
-        LocalDate nextEarningsDate) {
+        LocalDate nextEarningsDate,
+        /** When the next report comes out: "bmo" (before the open), "amc" (after the close), "dmh" or null. */
+        String nextEarningsHour) {
 
     public static Fundamentals empty(String symbol) {
         return new Fundamentals(symbol, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 }

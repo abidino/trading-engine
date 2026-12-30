@@ -13,7 +13,10 @@ public enum DecisionStatus {
     FAILED,
     /** HOLD — recorded for the journal and outcome evaluation, nothing to execute. */
     HOLD,
-    /** Approved buy limit order resting until the price reaches the limit. */
+    /**
+     * Resting order: an approved buy limit waiting for its price, or a sale the pre-open check planned
+     * for the first regular-session price.
+     */
     PENDING,
     /** Resting limit order that was never filled before it lapsed. */
     EXPIRED,

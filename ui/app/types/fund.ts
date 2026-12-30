@@ -1,6 +1,6 @@
 // Mirrors the JSON returned by /api/v1/fund/** (backend: com.trading.fund.web.FundController).
 
-export type CycleType = 'DECISION' | 'RISK_CHECK' | 'DAILY_CLOSE' | 'WEEKLY_REVIEW'
+export type CycleType = 'PRE_OPEN' | 'DECISION' | 'RISK_CHECK' | 'DAILY_CLOSE' | 'WEEKLY_REVIEW'
 export type CycleStatus = 'RUNNING' | 'COMPLETED' | 'FAILED' | 'SKIPPED'
 export type TradeAction = 'BUY' | 'ADD' | 'TRIM' | 'SELL' | 'HOLD'
 export type DecisionStatus = 'PROPOSED' | 'EXECUTED' | 'REJECTED' | 'SKIPPED' | 'FAILED' | 'HOLD' | 'PENDING' | 'EXPIRED' | 'CANCELLED'
@@ -91,7 +91,7 @@ export interface Trade {
   slippageCost: number
   commission: number
   realizedPnl: number | null
-  reason: 'STRATEGY' | 'STOP_LOSS' | 'TAKE_PROFIT' | 'TRAILING_STOP' | 'RISK_LIQUIDATION'
+  reason: 'STRATEGY' | 'STOP_LOSS' | 'TAKE_PROFIT' | 'TRAILING_STOP' | 'PRE_OPEN_PLAN' | 'RISK_LIQUIDATION'
   decisionId: string | null
   cycleId: string | null
   executedAt: string

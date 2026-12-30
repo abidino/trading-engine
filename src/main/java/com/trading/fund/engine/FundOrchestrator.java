@@ -53,6 +53,7 @@ public class FundOrchestrator {
     private final RiskCheckRunner riskRunner;
     private final DailyCloseRunner dailyCloseRunner;
     private final WeeklyReviewRunner weeklyRunner;
+    private final PreOpenRunner preOpenRunner;
     private final Journal journal;
     private final ZoneId zone;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -66,7 +67,8 @@ public class FundOrchestrator {
 
     public FundOrchestrator(FundProperties props, MarketService market, FundCycleRepository cycleRepository,
                             FundLedger ledger, DecisionCycleRunner decisionRunner, RiskCheckRunner riskRunner,
-                            DailyCloseRunner dailyCloseRunner, WeeklyReviewRunner weeklyRunner, Journal journal) {
+                            DailyCloseRunner dailyCloseRunner, WeeklyReviewRunner weeklyRunner,
+                            PreOpenRunner preOpenRunner, Journal journal) {
         this.props = props;
         this.market = market;
         this.cycleRepository = cycleRepository;
@@ -75,6 +77,7 @@ public class FundOrchestrator {
         this.riskRunner = riskRunner;
         this.dailyCloseRunner = dailyCloseRunner;
         this.weeklyRunner = weeklyRunner;
+        this.preOpenRunner = preOpenRunner;
         this.journal = journal;
         this.zone = ZoneId.of(props.getTimezone());
     }
@@ -203,6 +206,7 @@ public class FundOrchestrator {
         log.info("Cycle {} {} started ({})", type, cycleId, options.label());
         try {
             String summary = switch (type) {
+                case PRE_OPEN -> preOpenRunner.run(ctx);
                 case DECISION -> decisionRunner.run(ctx, options);
                 case RISK_CHECK -> {
                     riskResult = riskRunner.run(ctx);

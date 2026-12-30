@@ -17,7 +17,8 @@ import java.util.Set;
  * Decides what the fund should do at a given moment. Pure logic so the schedule is testable:
  * the orchestrator just feeds it the clock, the calendar and what already ran.
  *
- * <p>Priority: a due decision slot, then the daily close, then the weekly review, then a risk check.
+ * <p>Priority: the pre-open check (between {@code preOpenAt} and the open), a due decision slot, then the
+ * daily close, then the weekly review, then a risk check.
  * A decision slot that was missed (the app was asleep) still runs within {@code slotWindowMinutes};
  * older missed slots are skipped rather than replayed.</p>
  */
@@ -40,6 +41,13 @@ public final class SchedulePlanner {
 
     public static Optional<Plan> next(State s, FundProperties.Scheduler cfg) {
         LocalTime time = s.now().toLocalTime();
+        if (s.today() != null && !s.marketOpen() && cfg.getPreOpenAt() != null
+                && !time.isBefore(cfg.getPreOpenAt()) && time.isBefore(s.today().open())) {
+            String key = preOpenKey(s.now());
+            if (!s.doneSlotKeys().contains(key)) {
+                return Optional.of(new Plan(CycleType.PRE_OPEN, key, false, s.now().toLocalDate() + " pre-open check"));
+            }
+        }
         if (s.today() != null) {
             if (s.marketOpen()) {
                 List<LocalTime> slots = cfg.getDecisionSlots().stream().sorted().toList();
@@ -84,6 +92,10 @@ public final class SchedulePlanner {
 
     public static String decisionKey(ZonedDateTime now, LocalTime slot) {
         return now.toLocalDate() + "/DECISION/" + slot;
+    }
+
+    public static String preOpenKey(ZonedDateTime now) {
+        return now.toLocalDate() + "/PRE_OPEN";
     }
 
     public static String dailyCloseKey(ZonedDateTime now) {

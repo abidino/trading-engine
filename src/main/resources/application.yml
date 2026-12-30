@@ -53,8 +53,9 @@ llm:
     deepseek:
       base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
       api-key: ${DEEPSEEK_API_KEY:}
-      reasoning-model: ${DEEPSEEK_REASONING_MODEL:deepseek-v4-flash}
-      fast-model: ${DEEPSEEK_FAST_MODEL:deepseek-v4-flash}
+      # deepseek-flash always points at the latest V4.1 Flash; the old deepseek-v4-flash name is legacy.
+      reasoning-model: ${DEEPSEEK_REASONING_MODEL:deepseek-flash}
+      fast-model: ${DEEPSEEK_FAST_MODEL:deepseek-flash}
       thinking-for-reasoning: ${DEEPSEEK_THINKING:true}
       reasoning-effort: ${DEEPSEEK_EFFORT:high}
       json-mode: true
@@ -73,11 +74,16 @@ llm:
       json-mode: true
     mock:
       base-url: http://localhost
-  # USD per 1M tokens — only used for the cost column. Fill in your provider's current list price.
+  # USD per 1M tokens — only used for the cost column. Defaults are DeepSeek's off-peak list price for
+  # deepseek-flash (cache-miss input); the fund trades 13:00-22:45 UTC, which is all off-peak.
+  # A model name the response reports that starts with one of these keys uses that price.
   pricing:
+    deepseek-flash:
+      input: ${DEEPSEEK_PRICE_INPUT:0.15}
+      output: ${DEEPSEEK_PRICE_OUTPUT:0.6}
     deepseek-v4-flash:
-      input: ${DEEPSEEK_PRICE_INPUT:0.0}
-      output: ${DEEPSEEK_PRICE_OUTPUT:0.0}
+      input: ${DEEPSEEK_PRICE_INPUT:0.15}
+      output: ${DEEPSEEK_PRICE_OUTPUT:0.6}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Market data — Alpaca (prices, news, calendar, movers; free Basic plan),
@@ -144,6 +150,8 @@ fund:
     decision-slots: ["09:45", "12:30", "15:15"]
     slot-window-minutes: 90
     risk-check-interval-minutes: 10
+    # Pre-open check of the holdings (overnight news, earnings, pre-market gaps); runs until the open.
+    pre-open-at: "08:45"
     daily-close-after: "16:10"
     weekly-review-enabled: true
   execution:
