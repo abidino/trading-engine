@@ -14,8 +14,10 @@ name: Fund heartbeat
 
 on:
   schedule:
-    # Mon-Fri, 13:00-22:45 UTC = 08:00/09:00-17:45/18:45 New York (covers EST and EDT).
-    - cron: "*/15 13-22 * * 1-5"
+    # Mon-Fri, 13:07-22:52 UTC = 08:07/09:07-17:52/18:52 New York (covers EST and EDT).
+    # Backup only: GitHub delays or drops scheduled runs under load (worst at :00/:15/:30/:45), so the
+    # primary heartbeat is an external cron (cron-job.org) hitting the same endpoint every 10 minutes.
+    - cron: "7,22,37,52 13-22 * * 1-5"
     # Saturday catch-up for the weekly review if Friday's tick was missed.
     - cron: "17 15 * * 6"
   workflow_dispatch:

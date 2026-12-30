@@ -146,7 +146,7 @@ docker run -d --name trading-fund-pg -p 5544:5432 -e POSTGRES_DB=fund -e POSTGRE
 
 # 4) UI
 cd ui && npm install
-NUXT_API_PROXY_TARGET=http://localhost:4650 NUXT_API_USERNAME=<user> NUXT_API_PASSWORD=<pass> npx nuxt dev --port 3210
+NUXT_API_PROXY_TARGET=http://localhost:4650 npx nuxt dev --port 3210   # log in with the backend user
 ```
 
 In `local` the internal scheduler is off and `require-market-open` is false, so you start cycles by
@@ -175,7 +175,8 @@ GitHub repository secrets for the heartbeat workflow: `FUND_API_URL`, `FUND_API_
 scheduler alone is not reliable — the workflow ticks every 15 minutes around market hours, wakes the
 app, and the app decides what is due.
 
-UI (Vercel): `NUXT_API_PROXY_TARGET` (backend URL), `NUXT_API_USERNAME`, `NUXT_API_PASSWORD`.
+UI (Vercel): `NUXT_API_PROXY_TARGET` (backend URL). The UI's `/api/v1/**` proxy forwards the logged-in
+user's own Basic credentials and holds none itself, so a caller who has not logged in gets 401.
 
 ---
 

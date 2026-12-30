@@ -19,12 +19,9 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // ── Server-only (never exposed to the browser) ──
-    // The real backend base URL + HTTP Basic credentials used by the
-    // /api/v1/** proxy route. Override in prod via env:
-    //   NUXT_API_PROXY_TARGET, NUXT_API_USERNAME, NUXT_API_PASSWORD
+    // The real backend base URL used by the /api/v1/** proxy route (NUXT_API_PROXY_TARGET in prod).
+    // The proxy forwards the caller's own login; it holds no backend credentials.
     apiProxyTarget: process.env.NUXT_API_PROXY_TARGET || 'http://localhost:4650',
-    apiUsername: process.env.NUXT_API_USERNAME || 'admin',
-    apiPassword: process.env.NUXT_API_PASSWORD || 'changeme',
     public: {
       // Empty → the browser calls this app same-origin (/api/v1/**) and the
       // server proxy forwards to the backend. Set NUXT_PUBLIC_API_BASE_URL only

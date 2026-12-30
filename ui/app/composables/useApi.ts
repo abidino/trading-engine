@@ -1,6 +1,7 @@
 /**
- * Thin wrapper around $fetch for the backend API. In the browser the calls go same-origin to
- * /api/v1/** and the Nuxt server proxy (server/routes/api/v1/[...].ts) adds the backend credentials.
+ * Thin wrapper around $fetch for the backend API. Calls go same-origin to /api/v1/** with the Basic
+ * token the login page stored; the Nuxt server proxy (server/routes/api/v1/[...].ts) forwards it to
+ * the backend, which checks it. A 401 (wrong or expired login) clears the token and opens the login page.
  */
 export function useApi() {
   const config = useRuntimeConfig()
@@ -33,14 +34,24 @@ export function useApi() {
     return u
   }
 
+  function onResponseError({ response }: { response: { status: number } }) {
+    if (response.status === 401 && import.meta.client && window.location.pathname !== '/login') {
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('username')
+      useCookie('auth_token').value = null
+      navigateTo('/login')
+    }
+  }
+
   function get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
-    return $fetch<T>(url(path, params), { method: 'GET', headers: headers() })
+    return $fetch<T>(url(path, params), { method: 'GET', headers: headers(), onResponseError })
   }
 
   function post<T>(path: string, body?: unknown, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
     return $fetch<T>(url(path, params), {
       method: 'POST',
       headers: headers(),
+      onResponseError,
       body: body ? JSON.stringify(body) : undefined,
     })
   }
